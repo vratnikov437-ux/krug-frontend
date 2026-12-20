@@ -1,0 +1,184 @@
+
+.profile-settings {
+  grid-column: 2 / 4;
+  width: 100%;
+  max-width: 850px;
+  padding: 30px;
+  background: #fff;
+  border-radius: 16px;
+}
+
+.profile-settings h1 {
+  margin-bottom: 8px;
+  color: #202b42;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.settings-section h2 {
+  margin-bottom: 5px;
+  color: #202b42;
+}
+
+.settings-section input,
+.settings-section textarea,
+.settings-section select {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #dce1ea;
+  border-radius: 9px;
+  font: inherit;
+}
+
+.settings-section textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.settings-buttons {
+  display: flex;
+  gap: 12px;
+  margin-top: 30px;
+}
+
+.settings-buttons button {
+  padding: 12px 20px;
+  border: none;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.settings-buttons button:first-child {
+  background: #356ae6;
+  color: white;
+}
+
+.settings-buttons button:last-child {
+  background: #eef1f6;
+  color: #202b42;
+}
+
+
+.settings-avatar-preview {
+  width: 120px;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 3px solid #eef1f6;
+}
+
+.settings-cover-preview {
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.settings-section input[type="file"] {
+  padding: 10px;
+  background: #f4f6fa;
+  cursor: pointer;
+}
+
+.settings-error {
+  margin-top: 20px;
+  color: #d93636;
+}
+
+
+/* Блоки предпросмотра изображений */
+.settings-section {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Аватар */
+.settings-avatar-preview {
+  display: block;
+  width: 120px;
+  height: 120px;
+  min-width: 120px;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 50%;
+  border: 3px solid #eef1f6;
+  margin: 8px 0 12px;
+}
+
+/* Обложка */
+.settings-cover-preview {
+  display: block;
+  width: 100%;
+  height: 200px;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 12px;
+  margin: 8px 0 12px;
+}
+
+/* Поля загрузки */
+.settings-section input[type="file"] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  background: #f4f6fa;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+
+/* Блоки загрузки изображений */
+.image-upload-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+/* Скрываем стандартный выбор файла */
+.hidden-file-input {
+  display: none !important;
+}
+
+/* Кнопки изменения изображений */
+.image-upload-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 11px 17px;
+  border: none;
+  border-radius: 10px;
+  background: #eef0ff;
+  color: #356ae6;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.image-upload-button:hover {
+  background: #e0e6ff;
+  transform: translateY(-1px);
+}
+
+/* Предпросмотр обложки без фотографии */
+.settings-cover-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 200px;
+  border-radius: 12px;
+  background: #eef1f6;
+  color: #8992a3;
+  font-weight: 600;
+}

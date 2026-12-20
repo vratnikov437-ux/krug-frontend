@@ -1,3 +1,4 @@
+import krugMini from "./assets/krug_mini.png";
 import Messages from "./Messages";
 import { LogOut } from "lucide-react";
 import { ChevronDown } from "lucide-react";
@@ -101,10 +102,10 @@ function Logo() {
       <span className="logo-name">КРУГ</span>
 
       <img
-        src="src/assets/krug_mini.png"
-        alt="КРУГ"
-        className="mobile-logo"
-      />
+  src={krugMini}
+  alt="КРУГ"
+  className="mobile-logo"
+/>
     </div>
   );
 }

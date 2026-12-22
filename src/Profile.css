@@ -377,3 +377,43 @@
   cursor: pointer;
   border-radius: 50%;
 }
+
+/* Аватарки друзей */
+
+.profile-friend-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  border-radius: 50%;
+  background-color: #e6edff;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  color: #356ae6;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Убираем оформление кнопки вокруг аватарки */
+
+.profile-friend .profile-friend-avatar-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  padding: 0;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  border-radius: 50%;
+}
+
+.profile-friend .profile-friend-avatar-button:hover {
+  background: transparent;
+}

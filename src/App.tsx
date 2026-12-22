@@ -91,6 +91,50 @@ type UserProfile = {
   following_count: number;
 };
 
+function UserAvatar({
+  avatarUrl,
+  name,
+  className,
+}: {
+  avatarUrl: string | null;
+  name: string;
+  className: string;
+}) {
+  const initial = name?.trim().charAt(0).toUpperCase() || "?";
+
+  if (avatarUrl) {
+    return (
+      <div
+        className={className}
+        style={{
+          backgroundImage: `url("${avatarUrl}")`,
+          backgroundColor: "#e6edff",
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+          backgroundRepeat: "no-repeat",
+        }}
+      />
+    );
+  }
+
+  return (
+    <div
+      className={className}
+      style={{
+        background: "#e6edff",
+        color: "#356ae6",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        fontWeight: 600,
+        fontSize: "18px",
+      }}
+    >
+      {initial}
+    </div>
+  );
+}
+
 function Logo() {
   return (
     <div className="logo">
@@ -270,13 +314,32 @@ async function handleNotificationClick(notification: any) {
                 onClick={() => handleNotificationClick(notification)}
               >
                 <div
-                  className="notification-avatar"
-                  style={{
-                    backgroundImage: notification.actor?.avatar_url
-                      ? `url(${notification.actor.avatar_url})`
-                      : "none",
-                  }}
-                />
+  className="notification-avatar"
+  style={{
+    backgroundImage: notification.actor?.avatar_url
+      ? `url("${notification.actor.avatar_url}")`
+      : "none",
+    backgroundColor: notification.actor?.avatar_url
+      ? "transparent"
+      : "#e6edff",
+    color: "#356ae6",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    fontWeight: 600,
+    fontSize: "16px",
+    backgroundSize: "cover",
+    backgroundPosition: "center",
+    backgroundRepeat: "no-repeat",
+  }}
+>
+  {!notification.actor?.avatar_url &&
+    (
+      notification.actor?.display_name?.trim() ||
+      notification.actor?.username?.trim() ||
+      "П"
+    ).charAt(0).toUpperCase()}
+</div>
 
                 <div className="notification-content">
                   <strong>
@@ -713,6 +776,7 @@ function PostCard({
   const [isLiked, setIsLiked] = useState(false);
   const [likeLoading, setLikeLoading] = useState(false);
   const [commentsList, setCommentsList] = useState<any[]>([]);
+  const [commentsCount, setCommentsCount] = useState(0);
   const [commentText, setCommentText] = useState("");
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentLoading, setCommentLoading] = useState(false);
@@ -776,6 +840,25 @@ async function toggleLike() {
     setLikeLoading(false);
   }
 }
+
+useEffect(() => {
+  async function loadCommentsCount() {
+    const { count, error } = await supabase
+      .from("post_comments")
+      .select("id", { count: "exact", head: true })
+      .eq("post_id", post.id);
+
+    if (error) {
+      console.error("Ошибка загрузки количества комментариев:", error);
+      return;
+    }
+
+    setCommentsCount(count ?? 0);
+  }
+
+  loadCommentsCount();
+}, [post.id]);
+
 
   const postDate = new Date(post.created_at).toLocaleDateString("ru-RU", {
     day: "numeric",
@@ -915,6 +998,7 @@ async function loadComments() {
   }));
 
   setCommentsList(commentsWithProfiles);
+  setCommentsCount(commentsWithProfiles.length);
 }
 
 async function addComment() {
@@ -1215,14 +1299,11 @@ async function deleteComment(commentId: string) {
     onClick={() => onOpenProfile(post.user_id)}
   >
     <div className="post-avatar-wrapper">
-  <div
-    className="avatar"
-    style={
-      post.authorAvatar
-        ? { backgroundImage: `url(${post.authorAvatar})` }
-        : undefined
-    }
-  />
+  <UserAvatar
+  avatarUrl={post.authorAvatar}
+  name={post.authorName || post.authorUsername}
+  className="avatar"
+/>
 
   {isUserOnline(post.user_id) && (
     <span className="post-online-indicator" />
@@ -1477,7 +1558,7 @@ async function deleteComment(commentId: string) {
   }}
 >
   <MessageCircle size={20} />
-  {commentsList.length}
+  {commentsCount}
 </button>
 
             <button className="post-action share-action">
@@ -1497,14 +1578,15 @@ async function deleteComment(commentId: string) {
   className="comment-avatar comment-profile-link"
   onClick={() => onOpenProfile(comment.user_id)}
 >
-  {comment.profiles?.avatar_url ? (
-    <img
-      src={comment.profiles.avatar_url}
-      alt=""
-    />
-  ) : (
-    <div className="avatar small-avatar" />
-  )}
+  <UserAvatar
+  avatarUrl={comment.profiles?.avatar_url || null}
+  name={
+    comment.profiles?.display_name ||
+    comment.profiles?.username ||
+    "Пользователь"
+  }
+  className="avatar small-avatar"
+/>
 </button>
 
           <div className="comment-content">
@@ -1650,7 +1732,13 @@ type SuggestedUser = {
   professional_level: string | null;
 };
 
-function RightSidebar({ currentUserId }: { currentUserId: string }) {
+function RightSidebar({
+  currentUserId,
+  onOpenProfile,
+}: {
+  currentUserId: string;
+  onOpenProfile: (userId: string) => void;
+}) {
   const [suggestions, setSuggestions] = useState<SuggestedUser[]>([]);
   const [sentRequests, setSentRequests] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1732,16 +1820,23 @@ function RightSidebar({ currentUserId }: { currentUserId: string }) {
           suggestions.map((user) => (
             <div className="suggestion" key={user.id}>
               <div
-  className="avatar small-avatar suggestion-avatar"
-  style={
-    user.avatar_url
-      ? { backgroundImage: `url("${user.avatar_url}")` }
-      : undefined
-  }
-/>
+  onClick={() => onOpenProfile(user.id)}
+  style={{ cursor: "pointer" }}
+>
+  <UserAvatar
+    avatarUrl={user.avatar_url}
+    name={user.display_name || user.username}
+    className="avatar small-avatar suggestion-avatar"
+  />
+</div>
 
               <div>
-                <strong>{user.display_name || user.username}</strong>
+                <strong
+  onClick={() => onOpenProfile(user.id)}
+  style={{ cursor: "pointer" }}
+>
+  {user.display_name || user.username}
+</strong>
                 <span>{user.professional_level || "Участник"}</span>
 
                 {sentRequests.includes(user.id) ? (
@@ -2286,7 +2381,10 @@ function isUserOnline(userId: string) {
   onOpenProfile={openUserProfile}
   isUserOnline={isUserOnline}
 />
-<RightSidebar currentUserId={session.user.id}/>
+<RightSidebar
+  currentUserId={session.user.id}
+  onOpenProfile={openUserProfile}
+/>
           </>
         ) : currentPage === "settings" ? (
           <ProfileSettings
@@ -2295,7 +2393,10 @@ function isUserOnline(userId: string) {
             onSave={() => setCurrentPage("profile")}
           />
         ) : currentPage === "messages" ? (
-          <Messages currentUserId={session.user.id} />
+          <Messages currentUserId={session.user.id}
+          onOpenProfile={openUserProfile}
+          />
+
 ) : currentPage === "profile" ? (
   viewedUserId ? (
     viewedProfile ? (

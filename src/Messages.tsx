@@ -14,6 +14,7 @@ import {
   Settings,
   Camera,
   UserMinus,
+  Paperclip
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import "./Messages.css";
@@ -51,12 +52,24 @@ type Message = {
   edited_at?: string | null;
 };
 
+type MessageMedia = {
+  id: string;
+  message_id: string;
+  file_name: string;
+  file_path: string;
+  file_type: string;
+  file_size: number;
+  url?: string;
+};
+
 type MessageWithProfile = Message & {
   sender?: Profile;
+  media?: MessageMedia[];
 };
 
 type MessagesProps = {
   currentUserId: string;
+  onOpenProfile: (userId: string) => void;
 };
 
 const getProfileName = (profile?: Profile) =>
@@ -64,7 +77,34 @@ const getProfileName = (profile?: Profile) =>
 
 const getInitial = (name: string) => name.trim().charAt(0).toUpperCase() || "?";
 
-export default function Messages({ currentUserId }: MessagesProps) {
+const formatDateSeparator = (value: string) => {
+  const date = new Date(value);
+  const today = new Date();
+
+  const dateKey = (d: Date) =>
+    `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+  const messageDate = dateKey(date);
+  const todayDate = dateKey(today);
+
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayDate = dateKey(yesterday);
+
+  if (messageDate === todayDate) return "Сегодня";
+  if (messageDate === yesterdayDate) return "Вчера";
+
+  return date.toLocaleDateString("ru-RU", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+};
+
+export default function Messages({
+  currentUserId,
+  onOpenProfile,
+}: MessagesProps) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedConversation, setSelectedConversation] =
     useState<Conversation | null>(null);
@@ -87,6 +127,67 @@ export default function Messages({ currentUserId }: MessagesProps) {
   const [addingUsers, setAddingUsers] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const groupAvatarInputRef = useRef<HTMLInputElement>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+function handleFilesSelected(
+  e: React.ChangeEvent<HTMLInputElement>
+) {
+  const files = Array.from(e.target.files || []);
+  const validFiles: File[] = [];
+
+  const allowedTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "video/mp4",
+    "video/webm",
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "text/plain",
+    "application/zip",
+    "application/x-zip-compressed",
+  ];
+
+  for (const file of files) {
+    if (!allowedTypes.includes(file.type)) {
+      alert(`Формат файла "${file.name}" не поддерживается.`);
+      continue;
+    }
+
+    let maxSize = 10 * 1024 * 1024;
+
+    if (file.type.startsWith("image/")) {
+      maxSize = 5 * 1024 * 1024;
+    } else if (file.type.startsWith("video/")) {
+      maxSize = 15 * 1024 * 1024;
+    } else if (
+      file.type === "application/zip" ||
+      file.type === "application/x-zip-compressed"
+    ) {
+      maxSize = 15 * 1024 * 1024;
+    }
+
+    if (file.size > maxSize) {
+      alert(`Файл "${file.name}" превышает допустимый размер.`);
+      continue;
+    }
+
+    validFiles.push(file);
+  }
+
+  setSelectedFiles((prev) => [...prev, ...validFiles]);
+
+  // Позволяет повторно выбрать тот же файл
+  e.target.value = "";
+}
+
+function removeSelectedFile(index: number) {
+  setSelectedFiles((prev) =>
+    prev.filter((_, i) => i !== index)
+  );
+}
 
   const loadConversations = useCallback(async () => {
     setLoading(true);
@@ -152,39 +253,89 @@ export default function Messages({ currentUserId }: MessagesProps) {
     setLoading(false);
   }, [currentUserId]);
 
-  const loadMessages = useCallback(async (conversationId: string) => {
-    const { data, error } = await supabase
-      .from("messages")
-      .select("id, conversation_id, sender_id, content, created_at, edited_at")
-      .eq("conversation_id", conversationId)
-      .order("created_at", { ascending: true });
 
-    if (error || !data) {
-      setMessages([]);
-      return;
+const loadMessages = useCallback(async (conversationId: string) => {
+  const { data, error } = await supabase
+    .from("messages")
+    .select("id, conversation_id, sender_id, content, created_at, edited_at")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: true });
+
+  if (error || !data) {
+    setMessages([]);
+    return;
+  }
+
+  const rows = data as Message[];
+  const senderIds = [...new Set(rows.map((item) => item.sender_id))];
+  const messageIds = rows.map((item) => item.id);
+
+  let profiles: Profile[] = [];
+
+  if (senderIds.length) {
+    const { data: profileRows } = await supabase
+      .from("profiles")
+      .select("id, display_name, username, avatar_url")
+      .in("id", senderIds);
+
+    profiles = (profileRows || []) as Profile[];
+  }
+
+  let mediaRows: MessageMedia[] = [];
+
+  if (messageIds.length) {
+    const { data: mediaData, error: mediaError } = await supabase
+      .from("message_media")
+      .select("id, message_id, file_name, file_path, file_type, file_size")
+      .in("message_id", messageIds);
+
+    if (mediaError) {
+      console.error("Ошибка загрузки вложений:", mediaError);
+    } else {
+      mediaRows = (mediaData || []) as MessageMedia[];
     }
+  }
 
-    const rows = data as Message[];
-    const senderIds = [...new Set(rows.map((item) => item.sender_id))];
+  const messagesWithMedia = await Promise.all(
+    rows.map(async (message) => {
+      const messageMedia = mediaRows.filter(
+        (item) => item.message_id === message.id
+      );
 
-    let profiles: Profile[] = [];
+      const mediaWithUrls = await Promise.all(
+        messageMedia.map(async (file) => {
+          const { data: signedData, error: signedError } =
+            await supabase.storage
+              .from("message-media")
+              .createSignedUrl(file.file_path, 3600);
 
-    if (senderIds.length) {
-      const { data: profileRows } = await supabase
-        .from("profiles")
-        .select("id, display_name, username, avatar_url")
-        .in("id", senderIds);
+          if (signedError) {
+            console.error(
+              `Ошибка получения ссылки для ${file.file_name}:`,
+              signedError
+            );
+          }
 
-      profiles = (profileRows || []) as Profile[];
-    }
+          return {
+            ...file,
+            url: signedData?.signedUrl,
+          };
+        })
+      );
 
-    setMessages(
-      rows.map((message) => ({
+      return {
         ...message,
-        sender: profiles.find((profile) => profile.id === message.sender_id),
-      }))
-    );
-  }, []);
+        sender: profiles.find(
+          (profile) => profile.id === message.sender_id
+        ),
+        media: mediaWithUrls,
+      };
+    })
+  );
+
+  setMessages(messagesWithMedia);
+}, []);
+
 
   useEffect(() => {
     void loadConversations();
@@ -700,31 +851,130 @@ const deleteMessage = async (messageId: string) => {
 };
 
 
-  const sendMessage = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+ 
+const sendMessage = async (event: FormEvent<HTMLFormElement>) => {
+  event.preventDefault();
 
-    const content = messageText.trim();
+  const content = messageText.trim();
 
-    if (!content || !selectedConversation || sending) return;
+  if (
+    (!content && selectedFiles.length === 0) ||
+    !selectedConversation ||
+    sending
+  ) {
+    return;
+  }
 
-    setSending(true);
+  setSending(true);
 
-    const { error } = await supabase.from("messages").insert({
-      conversation_id: selectedConversation.id,
-      sender_id: currentUserId,
-      content,
-    });
+  let createdMessageId: string | null = null;
+  const uploadedPaths: string[] = [];
 
-    if (error) {
-      alert("Не удалось отправить сообщение.");
-    } else {
-      setMessageText("");
-      await loadMessages(selectedConversation.id);
-      await loadConversations();
+  try {
+    // 1. Создаём сообщение
+    const { data: message, error: messageError } = await supabase
+      .from("messages")
+      .insert({
+        conversation_id: selectedConversation.id,
+        sender_id: currentUserId,
+        content,
+      })
+      .select("id")
+      .single();
+
+    if (messageError) throw messageError;
+
+    createdMessageId = message.id;
+
+    // 2. Загружаем вложения
+    const mediaRows = [];
+
+    for (let i = 0; i < selectedFiles.length; i++) {
+      const file = selectedFiles[i];
+
+      const safeFileName = file.name.replace(
+        /[^a-zA-Z0-9._-]/g,
+        "_"
+      );
+
+      const filePath =
+        `${currentUserId}/${message.id}/${Date.now()}-${i}-${safeFileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("message-media")
+        .upload(filePath, file, {
+          contentType: file.type,
+          upsert: false,
+        });
+
+      if (uploadError) throw uploadError;
+
+      uploadedPaths.push(filePath);
+
+      mediaRows.push({
+        message_id: message.id,
+        user_id: currentUserId,
+        file_name: file.name,
+        file_path: filePath,
+        file_type: file.type,
+        file_size: file.size,
+      });
     }
 
+    // 3. Сохраняем информацию о вложениях
+    if (mediaRows.length > 0) {
+      const { error: mediaError } = await supabase
+        .from("message_media")
+        .insert(mediaRows);
+
+      if (mediaError) throw mediaError;
+    }
+
+    // 4. Очищаем поле ввода
+    setMessageText("");
+    setSelectedFiles([]);
+
+    // 5. Обновляем переписку
+    await loadMessages(selectedConversation.id);
+    await loadConversations();
+
+  } catch (error) {
+    console.error("Ошибка отправки сообщения:", error);
+
+    // Удаляем загруженные файлы при ошибке
+    if (uploadedPaths.length > 0) {
+      const { error: cleanupError } = await supabase.storage
+        .from("message-media")
+        .remove(uploadedPaths);
+
+      if (cleanupError) {
+        console.error("Ошибка очистки файлов:", cleanupError);
+      }
+    }
+
+    // Удаляем созданное сообщение
+    if (createdMessageId) {
+      const { error: deleteError } = await supabase
+        .from("messages")
+        .delete()
+        .eq("id", createdMessageId);
+
+      if (deleteError) {
+        console.error("Ошибка удаления сообщения:", deleteError);
+      }
+    }
+
+    alert(
+      error instanceof Error
+        ? error.message
+        : "Не удалось отправить сообщение."
+    );
+
+  } finally {
     setSending(false);
-  };
+  }
+};
+
 
   const toggleUser = (profile: Profile) => {
     setSelectedUsers((current) =>
@@ -857,26 +1107,48 @@ const deleteMessage = async (messageId: string) => {
     <ArrowLeft size={20} />
   </button>
 
-  <div className="messages-chat-heading">
-    <div className="messages-avatar messages-chat-avatar">
-  {selectedConversation.type === "group" &&
-  selectedConversation.avatar_url ? (
-    <img src={selectedConversation.avatar_url} alt="" />
-  ) : selectedConversation.type === "group" ? (
-    <Users size={20} />
-  ) : getConversationAvatar(selectedConversation) ? (
-    <img src={getConversationAvatar(selectedConversation)!} alt="" />
+<div className="messages-chat-heading">
+  {selectedConversation.type === "direct" ? (
+    (() => {
+      const partner = selectedConversation.members.find(
+        (member) => member.id !== currentUserId
+      );
+
+      return (
+        <button
+          type="button"
+          className="messages-chat-profile"
+          onClick={() => partner && onOpenProfile(partner.id)}
+        >
+          <div className="messages-avatar messages-chat-avatar">
+            {partner?.avatar_url ? (
+              <img src={partner.avatar_url} alt="" />
+            ) : (
+              getInitial(getProfileName(partner))
+            )}
+          </div>
+
+          <div className="messages-chat-profile-info">
+            <strong>{getProfileName(partner)}</strong>
+            <span>Личный диалог</span>
+          </div>
+        </button>
+      );
+    })()
   ) : (
-    getInitial(getConversationTitle(selectedConversation))
+    <>
+      <div className="messages-avatar messages-chat-avatar">
+        {selectedConversation.avatar_url ? (
+          <img src={selectedConversation.avatar_url} alt="" />
+        ) : (
+          <Users size={20} />
+        )}
+      </div>
+      <strong>{getConversationTitle(selectedConversation)}</strong>
+      <span>{selectedConversation.members.length} участников</span>
+    </>
   )}
 </div>
-    <strong>{getConversationTitle(selectedConversation)}</strong>
-    <span>
-      {selectedConversation.type === "group"
-        ? `${selectedConversation.members.length} участников`
-        : "Личный диалог"}
-    </span>
-  </div>
 
   {selectedConversation.type === "group" && (
     <button
@@ -898,137 +1170,244 @@ onClick={() => {
                   Здесь пока нет сообщений. Напишите первым!
                 </div>
               ) : (
-                messages.map((message) => {
-                  const own = message.sender_id === currentUserId;
+messages.map((message, index) => {
+  const own = message.sender_id === currentUserId;
 
-                  return (
-                    <div
-                      key={message.id}
-                      className={`message-row ${own ? "message-row--own" : ""}`}
-                    >
-                      {!own && (
-                        <div className="message-author-avatar">
-                          {message.sender?.avatar_url ? (
-                            <img src={message.sender.avatar_url} alt="" />
-                          ) : (
-                            getInitial(getProfileName(message.sender))
-                          )}
-                        </div>
-                      )}
+  const currentDate = new Date(message.created_at).toDateString();
+  const previousDate =
+    index > 0
+      ? new Date(messages[index - 1].created_at).toDateString()
+      : null;
 
-                      
-<div className="message-bubble">
-  {!own && (
-    <strong className="message-author">
-      {getProfileName(message.sender)}
-    </strong>
-  )}
+  const showDateSeparator = currentDate !== previousDate;
 
-  {own && (
-    <div className="message-actions">
-      <button
-        className="message-menu-trigger"
-        onClick={() =>
-          setOpenMessageMenu(
-            openMessageMenu === message.id ? null : message.id
-          )
-        }
-        title="Действия"
-      >
-        <MoreHorizontal size={18} />
-      </button>
-
-      {openMessageMenu === message.id && (
-        <div className="message-context-menu">
-          <button
-            onClick={() => {
-              setEditingMessageId(message.id);
-              setEditingText(message.content);
-              setOpenMessageMenu(null);
-            }}
-          >
-            <Pencil size={15} />
-            Редактировать
-          </button>
-
-          <button
-            className="message-delete-action"
-            onClick={() => void deleteMessage(message.id)}
-          >
-            <Trash2 size={15} />
-            Удалить
-          </button>
+  return (
+    <div className="message-date-group" key={message.id}>
+      {showDateSeparator && (
+        <div className="message-date-separator">
+          {formatDateSeparator(message.created_at)}
         </div>
       )}
-    </div>
-  )}
 
-  {editingMessageId === message.id ? (
-    <form
-      className="message-edit-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void saveMessage(message.id);
-      }}
-    >
-      <textarea
-        value={editingText}
-        onChange={(event) => setEditingText(event.target.value)}
-        autoFocus
-        maxLength={5000}
-      />
+      <div className={`message-row ${own ? "message-row--own" : ""}`}>
+        {!own && (
+          <button
+            type="button"
+            className="message-author-avatar"
+            onClick={() => {
+              if (message.sender) onOpenProfile(message.sender.id);
+            }}
+            title="Открыть профиль"
+          >
+            {message.sender?.avatar_url ? (
+              <img src={message.sender.avatar_url} alt="" />
+            ) : (
+              getInitial(getProfileName(message.sender))
+            )}
+          </button>
+        )}
 
-      <div className="message-edit-actions">
-        <button type="submit" disabled={!editingText.trim()}>
-          <Check size={15} />
-          Сохранить
-        </button>
+        <div className="message-bubble">
+          {!own && (
+            <button
+              type="button"
+              className="message-author message-author-link"
+              onClick={() => {
+                if (message.sender) onOpenProfile(message.sender.id);
+              }}
+            >
+              {getProfileName(message.sender)}
+            </button>
+          )}
 
-        <button
-          type="button"
-          onClick={() => {
-            setEditingMessageId(null);
-            setEditingText("");
-          }}
-        >
-          <X size={15} />
-          Отмена
-        </button>
+          {own && (
+            <div className="message-actions">
+              <button
+                className="message-menu-trigger"
+                onClick={() =>
+                  setOpenMessageMenu(
+                    openMessageMenu === message.id ? null : message.id
+                  )
+                }
+                title="Действия"
+              >
+                <MoreHorizontal size={18} />
+              </button>
+
+              {openMessageMenu === message.id && (
+                <div className="message-context-menu">
+                  <button
+                    onClick={() => {
+                      setEditingMessageId(message.id);
+                      setEditingText(message.content);
+                      setOpenMessageMenu(null);
+                    }}
+                  >
+                    <Pencil size={15} />
+                    Редактировать
+                  </button>
+
+                  <button
+                    className="message-delete-action"
+                    onClick={() => void deleteMessage(message.id)}
+                  >
+                    <Trash2 size={15} />
+                    Удалить
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {editingMessageId === message.id ? (
+            <form
+              className="message-edit-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void saveMessage(message.id);
+              }}
+            >
+              <textarea
+                value={editingText}
+                onChange={(event) => setEditingText(event.target.value)}
+                autoFocus
+                maxLength={5000}
+              />
+
+              <div className="message-edit-actions">
+                <button type="submit" disabled={!editingText.trim()}>
+                  <Check size={15} />
+                  Сохранить
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingMessageId(null);
+                    setEditingText("");
+                  }}
+                >
+                  <X size={15} />
+                  Отмена
+                </button>
+              </div>
+            </form>
+          ) : (
+            <p>{message.content}</p>
+          )}
+
+          
+{message.media && message.media.length > 0 && (
+  <div className="message-media-list">
+    {message.media.map((file) => (
+      <div className="message-media-item" key={file.id}>
+        {file.file_type.startsWith("image/") && file.url ? (
+          <a href={file.url} target="_blank" rel="noreferrer">
+            <img
+              className="message-media-image"
+              src={file.url}
+              alt={file.file_name}
+            />
+          </a>
+        ) : file.file_type.startsWith("video/") && file.url ? (
+          <video
+            className="message-media-video"
+            src={file.url}
+            controls
+          />
+        ) : (
+          <a
+            className="message-media-document"
+            href={file.url}
+            target="_blank"
+            rel="noreferrer"
+            download={file.file_name}
+          >
+            <Paperclip size={18} />
+            <span>{file.file_name}</span>
+          </a>
+        )}
       </div>
-    </form>
-  ) : (
-    <p>{message.content}</p>
-  )}
+    ))}
+  </div>
+)}
 
-  {message.edited_at && (
-    <span className="message-edited-label">Изменено</span>
-  )}
 
-  <time>{formatTime(message.created_at)}</time>
-</div>
+          {message.edited_at && (
+            <span className="message-edited-label">Изменено</span>
+          )}
 
-                    </div>
-                  );
-                })
+          <time>{formatTime(message.created_at)}</time>
+        </div>
+      </div>
+    </div>
+  );
+})
               )}
               <div ref={messagesEndRef} />
             </div>
 
-            <form className="messages-compose" onSubmit={sendMessage}>
-              <input
-                value={messageText}
-                onChange={(event) => setMessageText(event.target.value)}
-                placeholder="Напишите сообщение..."
-                maxLength={5000}
-              />
-              <button
-                type="submit"
-                disabled={!messageText.trim() || sending}
-                title="Отправить"
-              >
-                <Send size={19} />
-              </button>
-            </form>
+            <form className="messages-compose-wrapper" onSubmit={sendMessage}>
+  {selectedFiles.length > 0 && (
+    <div className="messages-selected-files">
+      {selectedFiles.map((file, index) => (
+        <div
+          className="messages-selected-file"
+          key={`${file.name}-${index}`}
+        >
+          <span>
+            {file.name} ({(file.size / (1024 * 1024)).toFixed(2)} МБ)
+          </span>
+
+          <button
+            type="button"
+            onClick={() => removeSelectedFile(index)}
+            disabled={sending}
+            aria-label={`Удалить ${file.name}`}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      ))}
+    </div>
+  )}
+
+  <div className="messages-compose">
+    <input
+      ref={fileInputRef}
+      type="file"
+      multiple
+      hidden
+      accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,.pdf,.doc,.docx,.txt,.zip"
+      onChange={handleFilesSelected}
+    />
+
+    <button
+      type="button"
+      className="messages-attach-button"
+      onClick={() => fileInputRef.current?.click()}
+      disabled={sending}
+      title="Прикрепить файл"
+    >
+      <Paperclip size={20} />
+    </button>
+
+    <input
+      value={messageText}
+      onChange={(event) => setMessageText(event.target.value)}
+      placeholder="Напишите сообщение..."
+      maxLength={5000}
+    />
+
+    <button
+      type="submit"
+      disabled={(!messageText.trim() && selectedFiles.length === 0) || sending}
+      title="Отправить"
+    >
+      <Send size={19} />
+    </button>
+  </div>
+</form>
           </>
         ) : (
           <div className="messages-welcome">
@@ -1255,38 +1634,50 @@ onClick={() => {
                 Участники ({selectedConversation.members.length})
               </h4>
 
-              {selectedConversation.members.map((profile) => (
-                <div className="group-settings-member" key={profile.id}>
-                  <div className="messages-avatar">
-                    {profile.avatar_url ? (
-                      <img src={profile.avatar_url} alt="" />
-                    ) : (
-                      getInitial(getProfileName(profile))
-                    )}
-                  </div>
+{selectedConversation.members.map((profile) => (
+  <div className="group-settings-member" key={profile.id}>
+    <button
+      type="button"
+      className="messages-avatar group-member-avatar-button"
+      onClick={() => onOpenProfile(profile.id)}
+      title="Открыть профиль"
+    >
+      {profile.avatar_url ? (
+        <img src={profile.avatar_url} alt="" />
+      ) : (
+        getInitial(getProfileName(profile))
+      )}
+    </button>
 
-                  <div className="group-settings-member-info">
-                    <strong>{getProfileName(profile)}</strong>
-                    <span>
-                      {profile.id === selectedConversation.created_by
-                        ? "Создатель"
-                        : profile.username
-                          ? `@${profile.username}`
-                          : "Участник"}
-                    </span>
-                  </div>
+    <div className="group-settings-member-info">
+      <button
+        type="button"
+        className="group-member-name-button"
+        onClick={() => onOpenProfile(profile.id)}
+      >
+        {getProfileName(profile)}
+      </button>
 
-                  {isGroupCreator && profile.id !== currentUserId && (
-                    <button
-                      className="group-remove-member"
-                      title="Исключить участника"
-                      onClick={() => void removeGroupMember(profile)}
-                    >
-                      <UserMinus size={17} />
-                    </button>
-                  )}
-                </div>
-              ))}
+      <span>
+        {profile.id === selectedConversation.created_by
+          ? "Создатель"
+          : profile.username
+            ? `@${profile.username}`
+            : "Участник"}
+      </span>
+    </div>
+
+    {isGroupCreator && profile.id !== currentUserId && (
+      <button
+        className="group-remove-member"
+        title="Исключить участника"
+        onClick={() => void removeGroupMember(profile)}
+      >
+        <UserMinus size={17} />
+      </button>
+    )}
+  </div>
+))}
             </div>
 
             {isGroupCreator && (

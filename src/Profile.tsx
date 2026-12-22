@@ -391,6 +391,23 @@ async function handleFriendshipAction() {
       })
     : null;
 
+ function renderFriendAvatar(profile: FriendProfile) {
+  const name = profile.display_name?.trim() || profile.username;
+
+  return (
+    <div
+      className="profile-friend-avatar"
+      style={
+        profile.avatar_url
+          ? { backgroundImage: `url(${profile.avatar_url})` }
+          : undefined
+      }
+    >
+      {!profile.avatar_url && name.charAt(0).toUpperCase()}
+    </div>
+  );
+}   
+
   return (
     <div className="profile-layout">
       <main className="profile-main">
@@ -407,15 +424,31 @@ async function handleFriendshipAction() {
         <section className="profile-card">
           <div className="profile-top">
             <div
-              className="profile-avatar"
-              style={
-                avatarUrl
-                  ? { backgroundImage: `url(${avatarUrl})` }
-                  : undefined
-              }
-            >
-              {isOnline && <span className="profile-online" />}
-            </div>
+  className="profile-avatar"
+  style={{
+    backgroundImage: avatarUrl
+      ? `url("${avatarUrl}")`
+      : "none",
+    backgroundColor: avatarUrl ? "transparent" : "#e6edff",
+    color: "#356ae6",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    fontWeight: 600,
+    fontSize: "32px",
+    backgroundSize: "cover",
+    backgroundPosition: "center",
+    backgroundRepeat: "no-repeat",
+  }}
+>
+  {!avatarUrl && (
+    displayName?.trim().charAt(0).toUpperCase() ||
+    username?.trim().charAt(0).toUpperCase() ||
+    "П"
+  )}
+
+  {isOnline && <span className="profile-online" />}
+</div>
 
             <div className="profile-identity">
               <h2>{displayName}</h2>
@@ -593,43 +626,36 @@ async function handleFriendshipAction() {
       )}
 
       <div className="profile-friends">
-        {friends.map((friend) => (
-          <div className="profile-friend" key={friend.id}>
-            <button
-              type="button"
-              className="profile-friend-avatar-button"
-              onClick={() => onOpenProfile(friend.id)}
-            >
-              <div
-                className="profile-friend-avatar"
-                style={
-                  friend.avatar_url
-                    ? { backgroundImage: `url(${friend.avatar_url})` }
-                    : undefined
-                }
-              />
-            </button>
+  {friends.map((friend) => (
+    <div className="profile-friend" key={friend.id}>
+      <button
+        type="button"
+        className="profile-friend-avatar-button"
+        onClick={() => onOpenProfile(friend.id)}
+      >
+        {renderFriendAvatar(friend)}
+      </button>
 
-            <button
-              type="button"
-              className="profile-friend-name"
-              onClick={() => onOpenProfile(friend.id)}
-            >
-              {friend.display_name}
-            </button>
+      <button
+        type="button"
+        className="profile-friend-name"
+        onClick={() => onOpenProfile(friend.id)}
+      >
+        {friend.display_name}
+      </button>
 
-            {isOwnProfile && (
-              <button
-                type="button"
-                className="friend-secondary-button"
-                onClick={() => removeFriend(friend)}
-              >
-                Удалить
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
+      {isOwnProfile && (
+        <button
+          type="button"
+          className="friend-secondary-button"
+          onClick={() => removeFriend(friend)}
+        >
+          Удалить
+        </button>
+      )}
+    </div>
+  ))}
+</div>
 
       {friends.length === 0 &&
         incomingRequests.length === 0 &&

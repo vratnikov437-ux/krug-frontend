@@ -702,6 +702,9 @@
 .group-settings-avatar {
   width: 88px;
   height: 88px;
+  min-width: 88px;
+  min-height: 88px;
+  flex: 0 0 88px;
   margin: 8px auto 14px;
   border-radius: 50%;
   background: #eef2fa;
@@ -773,11 +776,29 @@
 }
 
 .group-settings-member {
-  display: flex;
+  display: grid;
+  grid-template-columns: 43px minmax(0, 1fr) auto;
   align-items: center;
   gap: 11px;
   padding: 9px 0;
   border-bottom: 1px solid #edf0f5;
+}
+
+.group-settings-member .messages-avatar {
+  width: 43px;
+  height: 43px;
+  min-width: 43px;
+  flex: none;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.group-settings-member .messages-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .group-settings-member-info {
@@ -845,4 +866,207 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.messages-chat-profile {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.messages-chat-profile-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.message-author-link {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.message-author-avatar {
+  border: none;
+  cursor: pointer;
+}
+
+.messages-chat-profile:hover strong,
+.message-author-link:hover {
+  color: #356ae6;
+}
+
+.messages-chat-profile-info span {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.message-author-link {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.group-member-avatar-button {
+  padding: 0;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+}
+
+.group-member-name-button {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #202b42;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.group-member-avatar-button:hover {
+  opacity: 0.85;
+}
+
+.group-member-name-button:hover {
+  color: #356ae6;
+}
+
+.message-date-group {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.message-date-separator {
+  align-self: center;
+  padding: 6px 13px;
+  border: 1px solid #e8ebf1;
+  border-radius: 20px;
+  background: #fff;
+  color: #8791a3;
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgb(32 43 66 / 4%);
+}
+
+.messages-compose-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.messages-selected-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 12px;
+}
+
+.messages-selected-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 7px 10px;
+  background: #eef0ff;
+  border-radius: 10px;
+  font-size: 12px;
+  color: #202b42;
+}
+
+.messages-selected-file span {
+  overflow-wrap: anywhere;
+}
+
+.messages-selected-file button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: #202b42;
+  cursor: pointer;
+}
+
+.messages-attach-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: #356ae6;
+  cursor: pointer;
+}
+
+.messages-attach-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+
+.message-media-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.message-media-item {
+  max-width: 100%;
+}
+
+.message-media-image {
+  display: block;
+  max-width: 280px;
+  max-height: 300px;
+  width: auto;
+  height: auto;
+  border-radius: 10px;
+  object-fit: contain;
+}
+
+.message-media-video {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  max-height: 280px;
+  border-radius: 10px;
+}
+
+.message-media-document {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 260px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #eef0ff;
+  color: #356ae6;
+  font-size: 13px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.message-row--own .message-media-document {
+  background: rgb(255 255 255 / 18%);
+  color: #fff;
+}
+
+.message-actions {
+  top: -4px;
 }

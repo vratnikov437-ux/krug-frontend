@@ -685,14 +685,19 @@ function CreatePost({
 
   return (
     <section className="create-post">
-      <input
-        placeholder="Создать пост..."
-        value={content}
-        onChange={(e) => setContent(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") handlePublish();
-        }}
-      />
+      <textarea
+  placeholder="Создать пост..."
+  value={content}
+  onChange={(e) => setContent(e.target.value)}
+  onKeyDown={(e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      void handlePublish();
+    }
+  }}
+  rows={3}
+  disabled={loading}
+/>
 
       <input
         ref={fileInputRef}

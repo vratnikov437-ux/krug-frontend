@@ -406,9 +406,10 @@ button {
 
 .post-text {
   font-size: 19px;
-  line-height: 1.4;
+  line-height: 1.5;
   margin: 18px 0;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .post-actions {
